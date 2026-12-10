@@ -31,7 +31,8 @@ public class LottieTask<T> {
   static final String DIRECT_EXECUTOR_PROPERTY_NAME = "lottie.testing.directExecutor";
 
   /**
-   * The executor which runs {@code LottieTask}s such as composition parsing and url fetching.
+   * The executor which runs {@code LottieTask}s such as composition parsing and url fetching. The
+   * Compose {@code rememberLottieComposition} also loads images and fonts on it.
    * <p>
    * You may change this to run synchronously for testing. Additionally, if the
    * {@code lottie.testing.directExecutor} system property is set to "true", the initial value

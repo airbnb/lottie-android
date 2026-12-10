@@ -18,7 +18,7 @@ import com.airbnb.lottie.LottieTask
 import com.airbnb.lottie.model.Font
 import com.airbnb.lottie.utils.Logger
 import com.airbnb.lottie.utils.Utils
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import java.io.FileInputStream
@@ -243,7 +243,7 @@ private suspend fun loadImagesFromAssets(
     if (!composition.hasImages()) {
         return
     }
-    withContext(Dispatchers.IO) {
+    withContext(LottieTask.EXECUTOR.asCoroutineDispatcher()) {
         for (asset in composition.images.values) {
             maybeDecodeBase64Image(asset)
             maybeLoadImageFromAsset(context, asset, imageAssetsFolder)
@@ -303,7 +303,7 @@ private suspend fun loadFontsFromAssets(
     fontFileExtension: String,
 ) {
     if (composition.fonts.isEmpty()) return
-    withContext(Dispatchers.IO) {
+    withContext(LottieTask.EXECUTOR.asCoroutineDispatcher()) {
         for (font in composition.fonts.values) {
             maybeLoadTypefaceFromAssets(context, font, fontAssetsFolder, fontFileExtension)
         }
