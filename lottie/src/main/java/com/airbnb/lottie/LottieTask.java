@@ -28,15 +28,16 @@ import java.util.concurrent.FutureTask;
  */
 @SuppressWarnings("UnusedReturnValue")
 public class LottieTask<T> {
-  static final String DIRECT_EXECUTOR_PROPERTY_NAME = "lottie.testing.directExecutor";
+  @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+  public static final String DIRECT_EXECUTOR_PROPERTY_NAME = "lottie.testing.directExecutor";
 
   /**
-   * The executor which runs {@code LottieTask}s such as composition parsing and url fetching. The
-   * Compose {@code rememberLottieComposition} also loads images and fonts on it.
+   * The executor which runs {@code LottieTask}s such as composition parsing and url fetching.
    * <p>
    * You may change this to run synchronously for testing. Additionally, if the
    * {@code lottie.testing.directExecutor} system property is set to "true", the initial value
-   * will be a synchronous executor suitable for use in tests.
+   * will be a synchronous executor suitable for use in tests, and the Compose
+   * {@code rememberLottieComposition} will also load images and fonts on it.
    */
   @SuppressWarnings("WeakerAccess")
   public static Executor EXECUTOR;

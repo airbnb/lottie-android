@@ -19,9 +19,11 @@ import java.util.concurrent.Executor
 class LottieCompositionExecutorTest {
 
     private val originalExecutor = LottieTask.EXECUTOR
+    private val originalProperty = System.getProperty(LottieTask.DIRECT_EXECUTOR_PROPERTY_NAME)
 
     @Before
     fun setup() {
+        System.setProperty(LottieTask.DIRECT_EXECUTOR_PROPERTY_NAME, "true")
         LottieTask.EXECUTOR = Executor(Runnable::run)
         LottieCompositionFactory.clearCache(RuntimeEnvironment.getApplication())
     }
@@ -29,6 +31,11 @@ class LottieCompositionExecutorTest {
     @After
     fun teardown() {
         LottieTask.EXECUTOR = originalExecutor
+        if (originalProperty == null) {
+            System.clearProperty(LottieTask.DIRECT_EXECUTOR_PROPERTY_NAME)
+        } else {
+            System.setProperty(LottieTask.DIRECT_EXECUTOR_PROPERTY_NAME, originalProperty)
+        }
     }
 
     @Test
