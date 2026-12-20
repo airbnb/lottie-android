@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import androidx.annotation.Nullable;
 import androidx.annotation.RestrictTo;
 
+import com.airbnb.lottie.utils.Utils;
+
 /**
  * Data class describing an image asset embedded in a Lottie json file.
  */
@@ -75,8 +77,11 @@ public class LottieImageAsset {
    * dimensions and bitmap scaled.
    */
   public LottieImageAsset copyWithScale(float scale) {
-    LottieImageAsset newAsset = new LottieImageAsset((int) (width * scale), (int) (height * scale), id, fileName, dirName);
-    if (bitmap != null) {
+    // Clamp to the same pixel bound as Utils.resizeBitmapIfNeeded so scaling an
+    // asset with attacker-controlled dimensions cannot force an unbounded allocation.
+    int[] clampedSize = Utils.clampBitmapSize((int) (width * scale), (int) (height * scale));
+    LottieImageAsset newAsset = new LottieImageAsset(clampedSize[0], clampedSize[1], id, fileName, dirName);
+    if (bitmap != null && newAsset.width > 0 && newAsset.height > 0) {
       Bitmap scaledBitmap = Bitmap.createScaledBitmap(bitmap, newAsset.width, newAsset.height, true);
       newAsset.setBitmap(scaledBitmap);
     }
