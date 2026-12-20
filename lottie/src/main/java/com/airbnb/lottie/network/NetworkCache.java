@@ -26,6 +26,14 @@ import java.security.NoSuchAlgorithmException;
 @RestrictTo(RestrictTo.Scope.LIBRARY)
 public class NetworkCache {
 
+  /**
+   * Upper bound on a single downloaded animation. The response body is copied to the app cache
+   * before it is parsed, so without a bound a server streaming an endless body can fill the
+   * cache partition. 100 MiB is far larger than real animations (including zips with images)
+   * while still bounding the damage.
+   */
+  static final long MAX_DOWNLOAD_BYTES = 100L * 1024 * 1024;
+
   @NonNull
   private final LottieNetworkCacheProvider cacheProvider;
 
@@ -92,25 +100,40 @@ public class NetworkCache {
    * to its final location for future cache hits.
    */
   File writeTempCacheFile(String url, InputStream stream, FileExtension extension) throws IOException {
+    return writeTempCacheFile(url, stream, extension, MAX_DOWNLOAD_BYTES);
+  }
+
+  File writeTempCacheFile(String url, InputStream stream, FileExtension extension, long maxBytes) throws IOException {
     String fileName = filenameForUrl(url, extension, true);
     File file = new File(parentDir(), fileName);
+    boolean complete = false;
     try {
       OutputStream output = new FileOutputStream(file);
       //noinspection TryFinallyCanBeTryWithResources
       try {
         byte[] buffer = new byte[1024];
         int read;
+        long total = 0;
 
         while ((read = stream.read(buffer)) != -1) {
+          total += read;
+          if (total > maxBytes) {
+            throw new IOException("Downloaded animation exceeds maximum size of " + maxBytes + " bytes: " + url);
+          }
           output.write(buffer, 0, read);
         }
 
         output.flush();
+        complete = true;
       } finally {
         output.close();
       }
     } finally {
       stream.close();
+      if (!complete) {
+        // Don't leave a partial download behind to be mistaken for a cached animation.
+        file.delete();
+      }
     }
     return file;
   }
