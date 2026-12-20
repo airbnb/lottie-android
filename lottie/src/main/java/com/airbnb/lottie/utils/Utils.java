@@ -16,6 +16,7 @@ import android.provider.Settings;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RestrictTo;
 
 import com.airbnb.lottie.L;
 import com.airbnb.lottie.animation.LPaint;
@@ -277,14 +278,61 @@ public final class Utils {
   }
 
   /**
+   * Upper bound on the number of pixels in a bitmap created from asset dimensions.
+   * Asset width/height come straight from the animation JSON, so without a bound a
+   * tiny file can request an allocation of tens of gigabytes and kill the host app
+   * with an OutOfMemoryError. Matches the software-rendering cap in LottieDrawable:
+   * significantly larger than the largest expected size, about 1.5x an 8K display.
+   */
+  @RestrictTo(RestrictTo.Scope.LIBRARY)
+  public static final long MAX_BITMAP_PIXELS = 50_000_000L;
+
+  /**
+   * Clamps the requested bitmap dimensions so width * height does not exceed
+   * {@link #MAX_BITMAP_PIXELS}, scaling both sides down by the same factor to
+   * preserve the aspect ratio. Dimensions already within the bound, and
+   * non-positive dimensions, are returned unchanged.
+   */
+  @RestrictTo(RestrictTo.Scope.LIBRARY)
+  public static int[] clampBitmapSize(int width, int height) {
+    if (width <= 0 || height <= 0) {
+      return new int[] {width, height};
+    }
+    long pixelCount = (long) width * (long) height;
+    if (pixelCount <= MAX_BITMAP_PIXELS) {
+      return new int[] {width, height};
+    }
+    double scale = Math.sqrt((double) MAX_BITMAP_PIXELS / (double) pixelCount);
+    int clampedWidth = Math.max(1, (int) Math.floor(width * scale));
+    int clampedHeight = Math.max(1, (int) Math.floor(height * scale));
+    // Extreme aspect ratios floor the short side to 0 (clamped to 1 above), which can
+    // leave the long side still over the bound; shrink it to fit exactly.
+    if ((long) clampedWidth * (long) clampedHeight > MAX_BITMAP_PIXELS) {
+      if (clampedWidth >= clampedHeight) {
+        clampedWidth = (int) (MAX_BITMAP_PIXELS / clampedHeight);
+      } else {
+        clampedHeight = (int) (MAX_BITMAP_PIXELS / clampedWidth);
+      }
+    }
+    return new int[] {clampedWidth, clampedHeight};
+  }
+
+  /**
    * Resize the bitmap to exactly the same size as the specified dimension, changing the aspect ratio if needed.
    * Returns the original bitmap if the dimensions already match.
+   * Requested dimensions are clamped to {@link #MAX_BITMAP_PIXELS} total pixels so that
+   * attacker-controlled asset dimensions cannot force an unbounded allocation, and
+   * non-positive dimensions leave the bitmap unchanged instead of throwing.
    */
   public static Bitmap resizeBitmapIfNeeded(@NonNull Bitmap bitmap, int width, int height) {
-    if (bitmap.getWidth() == width && bitmap.getHeight() == height) {
+    if (width <= 0 || height <= 0) {
       return bitmap;
     }
-    Bitmap resizedBitmap = Bitmap.createScaledBitmap(bitmap, width, height, true);
+    int[] clampedSize = clampBitmapSize(width, height);
+    if (bitmap.getWidth() == clampedSize[0] && bitmap.getHeight() == clampedSize[1]) {
+      return bitmap;
+    }
+    Bitmap resizedBitmap = Bitmap.createScaledBitmap(bitmap, clampedSize[0], clampedSize[1], true);
     bitmap.recycle();
     return resizedBitmap;
   }
