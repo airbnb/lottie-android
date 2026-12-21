@@ -149,8 +149,11 @@ public class LottieCompositionFactory {
    */
   public static LottieTask<LottieComposition> fromUrl(
       final Context context, final Looper uiLooper, final String url, @Nullable final String cacheKey) {
+    // Prevent accidentally leaking an Activity.
+    final Context appContext = context.getApplicationContext();
+    final Context fetchContext = appContext != null ? appContext : context;
     return cache(uiLooper, cacheKey, () -> {
-      LottieResult<LottieComposition> result = L.networkFetcher(context).fetchSync(context, url, cacheKey);
+      LottieResult<LottieComposition> result = L.networkFetcher(fetchContext).fetchSync(fetchContext, url, cacheKey);
       if (cacheKey != null && result.getValue() != null) {
         LottieCompositionCache.getInstance().put(cacheKey, result.getValue());
       }

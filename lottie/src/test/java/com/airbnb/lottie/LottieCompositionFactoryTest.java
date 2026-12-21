@@ -1,6 +1,10 @@
 package com.airbnb.lottie;
 
+import android.content.Context;
+import android.content.ContextWrapper;
 import com.airbnb.lottie.model.LottieCompositionCache;
+import com.airbnb.lottie.network.LottieFetchResult;
+import com.airbnb.lottie.network.LottieNetworkFetcher;
 
 import com.airbnb.lottie.parser.moshi.JsonReader;
 import org.junit.Before;
@@ -11,11 +15,16 @@ import java.io.ByteArrayInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static junit.framework.Assert.assertEquals;
 import static junit.framework.Assert.assertNotNull;
 import static junit.framework.Assert.assertNotSame;
 import static junit.framework.Assert.assertNull;
+import static junit.framework.Assert.assertTrue;
 import static okio.Okio.buffer;
 import static okio.Okio.source;
 import static org.junit.Assert.assertNotEquals;
@@ -141,6 +150,83 @@ public class LottieCompositionFactoryTest extends BaseTest {
     @Test(expected = IllegalArgumentException.class)
     public void testCannotSetCacheSizeToZero() {
         LottieCompositionFactory.setMaxCacheSize(0);
+    }
+
+    @Test
+    public void testFromUrlResolvesApplicationContextBeforeBackgroundExecution() {
+        Executor originalExecutor = LottieTask.EXECUTOR;
+        List<Runnable> pendingTasks = new ArrayList<>();
+        AtomicInteger activityAppContextCalls = new AtomicInteger(0);
+        AtomicInteger appContextCalls = new AtomicInteger(0);
+        Context trackingAppContext = new ContextWrapper(RuntimeEnvironment.application) {
+            @Override
+            public Context getApplicationContext() {
+                appContextCalls.incrementAndGet();
+                return this;
+            }
+        };
+        Context activityContext = new ContextWrapper(RuntimeEnvironment.application) {
+            @Override
+            public Context getApplicationContext() {
+                activityAppContextCalls.incrementAndGet();
+                return trackingAppContext;
+            }
+        };
+        LottieNetworkFetcher fakeFetcher = url -> new LottieFetchResult() {
+            @Override public boolean isSuccessful() { return true; }
+            @Override public InputStream bodyByteStream() { return new ByteArrayInputStream(JSON.getBytes()); }
+            @Override public String contentType() { return "application/json"; }
+            @Override public String error() { return null; }
+            @Override public void close() {}
+        };
+        try {
+            LottieTask.EXECUTOR = pendingTasks::add;
+            L.setFetcher(fakeFetcher);
+            LottieTask<LottieComposition> task =
+                    LottieCompositionFactory.fromUrl(activityContext, "https://example.com/test.json", null);
+            assertEquals(1, activityAppContextCalls.get());
+            assertEquals(1, pendingTasks.size());
+
+            pendingTasks.get(0).run();
+            assertEquals(1, activityAppContextCalls.get());
+            assertNotNull(task.getResult());
+            assertNotNull(task.getResult().getValue());
+        } finally {
+            LottieTask.EXECUTOR = originalExecutor;
+            L.setFetcher(null);
+        }
+    }
+
+    @Test
+    public void testFromUrlFallsBackToContextWhenApplicationContextIsNull() {
+        Executor originalExecutor = LottieTask.EXECUTOR;
+        Context nullAppContext = new ContextWrapper(RuntimeEnvironment.application) {
+            @Override
+            public Context getApplicationContext() {
+                return null;
+            }
+        };
+        LottieNetworkFetcher fakeFetcher = url -> new LottieFetchResult() {
+            @Override public boolean isSuccessful() { return true; }
+            @Override public InputStream bodyByteStream() { return new ByteArrayInputStream(JSON.getBytes()); }
+            @Override public String contentType() { return "application/json"; }
+            @Override public String error() { return null; }
+            @Override public void close() {}
+        };
+        try {
+            LottieTask.EXECUTOR = Runnable::run;
+            L.setNetworkCacheEnabled(false);
+            L.setFetcher(fakeFetcher);
+            LottieTask<LottieComposition> task =
+                    LottieCompositionFactory.fromUrl(nullAppContext, "https://example.com/null_app_ctx.json", null);
+            assertNotNull(task.getResult());
+            assertNotNull(task.getResult().getValue());
+            assertTrue(task.getResult().getException() == null);
+        } finally {
+            LottieTask.EXECUTOR = originalExecutor;
+            L.setNetworkCacheEnabled(true);
+            L.setFetcher(null);
+        }
     }
 
     private static InputStream getNeverCompletingInputStream() {
