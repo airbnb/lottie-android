@@ -233,32 +233,32 @@ private fun lottieTask(
 
 internal suspend fun <T> LottieTask<T>.await(): T = suspendCancellableCoroutine { cont ->
     if (cont.isCompleted) return@suspendCancellableCoroutine
-    lateinit var successListener: LottieListener<T>
-    lateinit var failureListener: LottieListener<Throwable>
     val task = this
-    successListener = LottieListener { c ->
-        task.removeListener(successListener)
-        task.removeFailureListener(failureListener)
-        if (!cont.isCompleted) cont.resume(c)
-    }
-    failureListener = LottieListener { e ->
-        task.removeListener(successListener)
-        task.removeFailureListener(failureListener)
-        if (!cont.isCompleted) cont.resumeWithException(e)
+    val listeners = object {
+        val success: LottieListener<T> = LottieListener { c ->
+            unregister()
+            if (!cont.isCompleted) cont.resume(c)
+        }
+        val failure: LottieListener<Throwable> = LottieListener { e ->
+            unregister()
+            if (!cont.isCompleted) cont.resumeWithException(e)
+        }
+        fun unregister() {
+            task.removeListener(success)
+            task.removeFailureListener(failure)
+        }
     }
     synchronized(task) {
-        task.addListener(successListener)
+        task.addListener(listeners.success)
         if (!cont.isCompleted) {
-            task.addFailureListener(failureListener)
+            task.addFailureListener(listeners.failure)
         }
         if (cont.isCompleted) {
-            task.removeListener(successListener)
-            task.removeFailureListener(failureListener)
+            listeners.unregister()
         }
     }
     cont.invokeOnCancellation {
-        task.removeListener(successListener)
-        task.removeFailureListener(failureListener)
+        listeners.unregister()
     }
 }
 

@@ -6,6 +6,7 @@ import com.airbnb.lottie.LottieTask
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -99,11 +100,21 @@ class LottieTaskAwaitTest {
     @Test
     fun await_preCancelledCoroutine_doesNotRetainListeners() = runTest {
         val (task, _) = createManualTask { LottieResult("never-runs") }
+        var enteredAwait = false
 
-        val deferred = async(start = CoroutineStart.LAZY) { task.await() }
-        deferred.cancel()
-        deferred.start()
+        val deferred = async(start = CoroutineStart.UNDISPATCHED) {
+            coroutineContext.cancel()
+            enteredAwait = true
+            task.await()
+        }
 
+        try {
+            deferred.await()
+            fail("Expected CancellationException")
+        } catch (_: CancellationException) {
+            // Expected.
+        }
+        assertTrue(enteredAwait)
         assertListenersEmpty(task)
     }
 
