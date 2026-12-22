@@ -175,6 +175,10 @@ public abstract class BaseLayer
     this.matteLayer = matteLayer;
   }
 
+  @Nullable BaseLayer getMatteLayer() {
+    return matteLayer;
+  }
+
   boolean hasMatteOnThisLayer() {
     return matteLayer != null;
   }
