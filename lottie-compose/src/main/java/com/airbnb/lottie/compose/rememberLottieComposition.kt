@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.airbnb.lottie.LottieComposition
 import com.airbnb.lottie.LottieCompositionFactory
 import com.airbnb.lottie.LottieImageAsset
+import com.airbnb.lottie.LottieListener
 import com.airbnb.lottie.LottieTask
 import com.airbnb.lottie.model.Font
 import com.airbnb.lottie.utils.Logger
@@ -86,7 +87,10 @@ fun rememberLottieComposition(
     val result by remember(spec) { mutableStateOf(LottieCompositionResultImpl()) }
     // Warm the task cache. We can start the parsing task before the LaunchedEffect gets dispatched and run.
     // The LaunchedEffect task will join the task created inline here via LottieCompositionFactory's task cache.
-    remember(spec, cacheKey) { lottieTask(context, spec, cacheKey, isWarmingCache = true) }
+    remember(spec, cacheKey) {
+        lottieTask(context, spec, cacheKey, isWarmingCache = true)
+        Unit
+    }
     LaunchedEffect(spec, cacheKey) {
         var exception: Throwable? = null
         var failedCount = 0
@@ -227,11 +231,34 @@ private fun lottieTask(
     }
 }
 
-private suspend fun <T> LottieTask<T>.await(): T = suspendCancellableCoroutine { cont ->
-    addListener { c ->
-        if (!cont.isCompleted) cont.resume(c)
-    }.addFailureListener { e ->
-        if (!cont.isCompleted) cont.resumeWithException(e)
+internal suspend fun <T> LottieTask<T>.await(): T = suspendCancellableCoroutine { cont ->
+    if (cont.isCompleted) return@suspendCancellableCoroutine
+    val task = this
+    val listeners = object {
+        val success: LottieListener<T> = LottieListener { c ->
+            unregister()
+            if (!cont.isCompleted) cont.resume(c)
+        }
+        val failure: LottieListener<Throwable> = LottieListener { e ->
+            unregister()
+            if (!cont.isCompleted) cont.resumeWithException(e)
+        }
+        fun unregister() {
+            task.removeListener(success)
+            task.removeFailureListener(failure)
+        }
+    }
+    synchronized(task) {
+        task.addListener(listeners.success)
+        if (!cont.isCompleted) {
+            task.addFailureListener(listeners.failure)
+        }
+        if (cont.isCompleted) {
+            listeners.unregister()
+        }
+    }
+    cont.invokeOnCancellation {
+        listeners.unregister()
     }
 }
 
