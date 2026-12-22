@@ -22,7 +22,11 @@ import com.airbnb.lottie.utils.OffscreenLayer;
 import com.airbnb.lottie.value.LottieValueCallback;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 public class CompositionLayer extends BaseLayer {
   @Nullable private BaseKeyframeAnimation<Float, Float> timeRemapping;
@@ -58,7 +62,8 @@ public class CompositionLayer extends BaseLayer {
     LongSparseArray<BaseLayer> layerMap =
         new LongSparseArray<>(composition.getLayers().size());
 
-    BaseLayer mattedLayer = null;
+    List<BaseLayer> allLayers = new ArrayList<>(layerModels.size());
+    Map<Layer, BaseLayer> layersByModel = new IdentityHashMap<>();
     for (int i = layerModels.size() - 1; i >= 0; i--) {
       Layer lm = layerModels.get(i);
       BaseLayer layer = BaseLayer.forModel(this, lm, lottieDrawable, composition);
@@ -66,17 +71,47 @@ public class CompositionLayer extends BaseLayer {
         continue;
       }
       layerMap.put(layer.getLayerModel().getId(), layer);
-      if (mattedLayer != null) {
-        mattedLayer.setMatteLayer(layer);
-        mattedLayer = null;
-      } else {
-        layers.add(0, layer);
-        switch (lm.getMatteType()) {
-          case ADD:
-          case INVERT:
-            mattedLayer = layer;
-            break;
+      layersByModel.put(lm, layer);
+      allLayers.add(layer);
+    }
+
+    // Resolve track mattes. A layer with a matte type (tt) is matted by the layer
+    // referenced by tp when present; otherwise, and when tp cannot be resolved, it
+    // falls back to the layer above it, which is how mattes worked before tp existed.
+    // A layer used as a matte (or flagged td) is never drawn on its own, and several
+    // layers may share the same matte.
+    Set<BaseLayer> matteLayers = new HashSet<>();
+    for (int i = 0; i < layerModels.size(); i++) {
+      Layer lm = layerModels.get(i);
+      if (lm.getMatteType() != Layer.MatteType.ADD
+          && lm.getMatteType() != Layer.MatteType.INVERT) {
+        continue;
+      }
+      BaseLayer mattedLayer = layersByModel.get(lm);
+      if (mattedLayer == null) {
+        continue;
+      }
+      BaseLayer matteLayer = null;
+      if (lm.getMatteParentId() >= 0) {
+        matteLayer = layerMap.get(lm.getMatteParentId());
+      }
+      if (matteLayer == null || matteLayer == mattedLayer) {
+        for (int j = i - 1; j >= 0 && matteLayer == null; j--) {
+          BaseLayer candidate = layersByModel.get(layerModels.get(j));
+          if (candidate != null && candidate != mattedLayer) {
+            matteLayer = candidate;
+          }
         }
+      }
+      if (matteLayer != null) {
+        mattedLayer.setMatteLayer(matteLayer);
+        matteLayers.add(matteLayer);
+      }
+    }
+
+    for (BaseLayer layer : allLayers) {
+      if (!matteLayers.contains(layer) && !layer.getLayerModel().isMatteTarget()) {
+        layers.add(0, layer);
       }
     }
 
@@ -98,6 +133,10 @@ public class CompositionLayer extends BaseLayer {
     if (getDropShadowEffect() != null) {
       dropShadowAnimation = new DropShadowKeyframeAnimation(this, this, getDropShadowEffect());
     }
+  }
+
+  List<BaseLayer> getLayers() {
+    return layers;
   }
 
   public void setClipToCompositionBounds(boolean clipToCompositionBounds) {
