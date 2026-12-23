@@ -175,10 +175,10 @@ public class LottieCompositionMoshiParser {
             reader.endArray();
             break;
           case 2:
-            width = reader.nextInt();
+            width = (int) reader.nextDouble();
             break;
           case 3:
-            height = reader.nextInt();
+            height = (int) reader.nextDouble();
             break;
           case 4:
             imageFileName = reader.nextString();
