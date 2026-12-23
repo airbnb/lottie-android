@@ -48,6 +48,24 @@ public class LottieCompositionFactoryTest extends BaseTest {
     }
 
   @Test
+  public void testLoadFractionalAssetDimensions() {
+    String json = "{\"w\":100,\"h\":100,\"assets\":[" +
+        "{\"id\":\"comp\",\"w\":12.5,\"h\":20.75,\"layers\":[]}," +
+        "{\"id\":\"image\",\"w\":32.75,\"h\":16.5,\"p\":\"image.png\"}],\"layers\":[]}";
+
+    LottieResult<LottieComposition> result = LottieCompositionFactory.fromJsonStringSync(json, null);
+
+    assertNull(result.getException());
+    LottieComposition composition = result.getValue();
+    assertNotNull(composition);
+    assertNotNull(composition.getPrecomps("comp"));
+    LottieImageAsset image = composition.getImages().get("image");
+    assertNotNull(image);
+    assertEquals(32, image.getWidth());
+    assertEquals(16, image.getHeight());
+  }
+
+  @Test
   public void testLoadJsonStringHitsCache() {
     LottieResult<LottieComposition> result1 = LottieCompositionFactory.fromJsonStringSync(JSON, "json");
     LottieResult<LottieComposition> result2 = LottieCompositionFactory.fromJsonStringSync(JSON, "json");
