@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * Defines which content to target.
- * The keypath can contain wildcards ('*') with match exactly 1 item.
+ * The keypath can contain wildcards ('*') which match exactly 1 item.
  * or globstars ('**') which match 0 or more items. or KeyPath.COMPOSITION
  * to represent the root composition layer.
  * <p>
@@ -33,10 +33,10 @@ import java.util.List;
  * Match Gabriel left hand fill:
  * new KeyPath("Gabriel", "Body", "Left Hand", "Fill");
  * Match Gabriel and Brandon's left hand fill:
- * new KeyPath("*", "Body", Left Hand", "Fill");
+ * new KeyPath("*", "Body", "Left Hand", "Fill");
  * Match anything with the name Fill:
  * new KeyPath("**", "Fill");
- * Target the the root composition layer:
+ * Target the root composition layer:
  * KeyPath.COMPOSITION
  * <p>
  * <p>
@@ -45,8 +45,8 @@ import java.util.List;
  */
 public class KeyPath {
   /**
-   * A singleton KeyPath that targets on the root composition layer.
-   * This is useful if you want to apply transformer to the animation as a whole.
+   * A singleton KeyPath that targets the root composition layer.
+   * This is useful if you want to apply a transformer to the animation as a whole.
    */
   public final static KeyPath COMPOSITION = new KeyPath("COMPOSITION");
 
@@ -69,7 +69,7 @@ public class KeyPath {
    * Returns a new KeyPath with the key added.
    * This is used during keypath resolution. Children normally don't know about all of their parent
    * elements so this is used to keep track of the fully qualified keypath.
-   * This returns a key keypath because during resolution, the full keypath element tree is walked
+   * This returns a new keypath because during resolution, the full keypath element tree is walked
    * and if this modified the original copy, it would remain after popping back up the element tree.
    */
   @CheckResult
@@ -101,13 +101,13 @@ public class KeyPath {
   }
 
   /**
-   * Returns whether they key matches at the specified depth.
+   * Returns whether the key matches at the specified depth.
    */
   @SuppressWarnings("RedundantIfStatement")
   @RestrictTo(RestrictTo.Scope.LIBRARY)
   public boolean matches(String key, int depth) {
     if (isContainer(key)) {
-      // This is an artificial layer we programatically create.
+      // This is an artificial layer we programmatically create.
       return true;
     }
     if (depth >= keys.size()) {
@@ -131,7 +131,7 @@ public class KeyPath {
   @RestrictTo(RestrictTo.Scope.LIBRARY)
   public int incrementDepthBy(String key, int depth) {
     if (isContainer(key)) {
-      // If it's a container then we added programatically and it isn't a part of the keypath.
+      // If it's a container then we added it programmatically and it isn't a part of the keypath.
       return 0;
     }
     if (!keys.get(depth).equals("**")) {
@@ -177,7 +177,7 @@ public class KeyPath {
       return true;
     }
     if (depth + 1 < keys.size() - 1) {
-      // We are a globstar but there is more than 1 key after the globstar we we can't fully match.
+      // We are a globstar but there is more than 1 key after the globstar so we can't fully match.
       return false;
     }
     // Return whether the next key (which we now know is the last one) is the same as the current

@@ -88,7 +88,7 @@ public class NetworkCache {
 
   /**
    * Writes an InputStream from a network response to a temporary file. If the file successfully parses
-   * to an composition, {@link #renameTempFile(String, FileExtension)} should be called to move the file
+   * to a composition, {@link #renameTempFile(String, FileExtension)} should be called to move the file
    * to its final location for future cache hits.
    */
   File writeTempCacheFile(String url, InputStream stream, FileExtension extension) throws IOException {
